@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Spam Detector</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f4f0;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 600px;
+      border: 1px solid #e5e5e0;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #444;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      color: #1a1a1a;
+    }
+
+    textarea:focus { border-color: #888; }
+
+    .examples {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 16px;
+    }
+
+    .example-btn {
+      font-size: 12px;
+      padding: 4px 10px;
+      border: 1px solid #ddd;
+      border-radius: 20px;
+      background: #f9f9f6;
+      cursor: pointer;
+      color: #555;
+      transition: background 0.15s;
+    }
+
+    .example-btn:hover { background: #efefea; }
+
+    button.check-btn {
+      width: 100%;
+      padding: 12px;
+      background: #1a1a1a;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button.check-btn:hover { background: #333; }
+    button.check-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+    /* Result box */
+    .result {
+      margin-top: 1.5rem;
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: none;
+    }
+
+    .result.spam {
+      background: #fff2f2;
+      border: 1px solid #fcc;
+    }
+
+    .result.ham {
+      background: #f0fff4;
+      border: 1px solid #b2dfdb;
+    }
+
+    .result-label {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .result.spam .result-label { color: #c0392b; }
+    .result.ham  .result-label { color: #1a7a4a; }
+
+    .result-desc {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 14px;
+    }
+
+    /* Confidence bar */
+    .bar-label {
+      font-size: 12px;
+      color: #777;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: #eee;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+
+    .bar-fill.spam-fill { background: #e74c3c; }
+    .bar-fill.ham-fill  { background: #2ecc71; }
+
+    /* Cleaned text section */
+    .cleaned {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #888;
+      background: #f9f9f6;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+
+    .cleaned span { color: #333; font-style: italic; }
+
+    .loading {
+      text-align: center;
+      color: #888;
+      font-size: 14px;
+      padding: 1rem;
+      display: none;
+    }
+
+    .error-msg {
+      margin-top: 1rem;
+      color: #c0392b;
+      font-size: 13px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Spam Detector</h1>
+  <p class="subtitle">Naive Bayes classifier · Paste any email to check</p>
+
+  <label for="email-input">Email text</label>
+  <textarea id="email-input" placeholder="Paste your email content here..."></textarea>
+
+  <!-- Quick example buttons -->
+  <div class="examples">
+    <span style="font-size:12px;color:#999;align-self:center;">Try:</span>
+    <button class="example-btn" onclick="loadExample('spam1')">Free prize offer</button>
+    <button class="example-btn" onclick="loadExample('spam2')">Urgent account alert</button>
+    <button class="example-btn" onclick="loadExample('ham1')">Work meeting</button>
+    <button class="example-btn" onclick="loadExample('ham2')">Friend message</button>
+  </div>
+
+  <button class="check-btn" onclick="checkSpam()">Check email</button>
+
+  <div class="loading" id="loading">Analysing...</div>
+  <div class="error-msg" id="error-msg"></div>
+
+  <div class="result" id="result-box">
+    <div class="result-label" id="result-label"></div>
+    <div class="result-desc" id="result-desc"></div>
+
+    <div class="bar-label">
+      <span>Spam probability</span>
+      <span id="spam-pct"></span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill spam-fill" id="spam-bar" style="width:0%"></div>
+    </div>
+
+    <div class="bar-label">
+      <span>Ham probability</span>
+      <span id="ham-pct"></span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill ham-fill" id="ham-bar" style="width:0%"></div>
+    </div>
+
+    <div class="cleaned" id="cleaned-text"></div>
+  </div>
+</div>
+
+<script>
+  const examples = {
+    spam1: "Congratulations! You have been selected to WIN a FREE iPhone 15! Click the link NOW to claim your prize before it expires. Limited time offer!!!",
+    spam2: "URGENT: Your bank account has been suspended. Verify your identity immediately by clicking here. Failure to act will result in permanent account closure.",
+    ham1:  "Hi team, just a reminder that we have our weekly standup meeting tomorrow at 10am. Please come prepared with your updates. Thanks!",
+    ham2:  "Hey, are you free this weekend? Thinking of going to the movies. Let me know if you want to join!"
+  };
+
+  function loadExample(key) {
+    document.getElementById('email-input').value = examples[key];
+    document.getElementById('result-box').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'none';
+  }
+
+  async function checkSpam() {
+    const text = document.getElementById('email-input').value.trim();
+    if (!text) {
+      showError('Please paste some email text first.');
+      return;
+    }
+
+    // Show loading state
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('result-box').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'none';
+    document.querySelector('.check-btn').disabled = true;
+
+    try {
+      const response = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: text })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        showError(data.error || 'Something went wrong.');
+        return;
+      }
+
+      showResult(data);
+
+    } catch (err) {
+      showError('Could not connect to the server. Is app.py running?');
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+      document.querySelector('.check-btn').disabled = false;
+    }
+  }
+
+  function showResult(data) {
+    const box    = document.getElementById('result-box');
+    const isSpam = data.prediction === 'spam';
+
+    box.className = 'result ' + data.prediction;
+    document.getElementById('result-label').textContent =
+      isSpam ? 'SPAM detected' : 'Looks safe (Ham)';
+    document.getElementById('result-desc').textContent =
+      isSpam
+        ? `Model is ${data.spam_prob}% confident this is spam.`
+        : `Model is ${data.ham_prob}% confident this is a normal email.`;
+
+    document.getElementById('spam-pct').textContent = data.spam_prob + '%';
+    document.getElementById('ham-pct').textContent  = data.ham_prob  + '%';
+    document.getElementById('spam-bar').style.width = data.spam_prob + '%';
+    document.getElementById('ham-bar').style.width  = data.ham_prob  + '%';
+
+    document.getElementById('cleaned-text').innerHTML =
+      'What the model saw: <span>' + (data.cleaned_text || '—') + '</span>';
+
+    box.style.display = 'block';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = msg;
+    el.style.display = 'block';
+    document.getElementById('loading').style.display = 'none';
+    document.querySelector('.check-btn').disabled = false;
+  }
+</script>
+
+</body>
+</html>
